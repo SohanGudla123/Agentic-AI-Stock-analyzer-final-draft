@@ -1,0 +1,10 @@
+streamlit
+yfinance
+nltk
+plotly
+requests
+pandas
+langchain
+langchain-google-genai
+langchain-core
+google-generativeai

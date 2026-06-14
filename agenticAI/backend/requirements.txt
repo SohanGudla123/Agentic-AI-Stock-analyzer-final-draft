@@ -1,0 +1,11 @@
+fastapi
+uvicorn
+yfinance
+pandas
+python-dotenv
+httpx
+cachetools
+langchain
+langchain-google-genai
+langchain-core
+google-generativeai

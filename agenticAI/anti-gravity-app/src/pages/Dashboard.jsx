@@ -1,61 +1,111 @@
-import React from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
-import { TrendingUp, TrendingDown, Clock, Activity, Search } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import { motion } from 'framer-motion';
+import { TrendingUp, TrendingDown, Clock, Activity, RefreshCw, BarChart2 } from 'lucide-react';
+import { Line, Bar } from 'react-chartjs-2';
+import {
+  Chart as ChartJS, CategoryScale, LinearScale, PointElement, LineElement,
+  BarElement, Title, Tooltip, Legend, Filler
+} from 'chart.js';
+import { getGainersLosers, getIndices, getSectors, generateMockHistory, fetchLiveIndices } from '../services/stockApi';
+import { SkeletonCard } from '../components/LoadingSkeleton';
 
-const MarketCard = ({ title, value, change, delay = 0 }) => {
+ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, BarElement, Title, Tooltip, Legend, Filler);
+
+const chartDefaults = {
+  responsive: true, maintainAspectRatio: false,
+  plugins: {
+    legend: { display: false },
+    tooltip: { backgroundColor: 'rgba(17,24,39,0.95)', titleColor: '#fff', bodyColor: '#9CA3AF', borderColor: 'rgba(255,255,255,0.1)', borderWidth: 1 },
+  },
+  scales: {
+    x: { grid: { color: 'rgba(255,255,255,0.04)' }, ticks: { color: '#6B7280', font: { size: 11 } } },
+    y: { grid: { color: 'rgba(255,255,255,0.04)' }, ticks: { color: '#6B7280', font: { size: 11, family: 'JetBrains Mono' } } },
+  },
+};
+
+// ─── Sparkline inside market card ────────────────────────────────────────────
+function Sparkline({ prices, positive }) {
+  const data = {
+    labels: prices.map((_, i) => i),
+    datasets: [{
+      data: prices,
+      borderColor: positive ? '#22C55E' : '#EF4444',
+      backgroundColor: positive ? 'rgba(34,197,94,0.1)' : 'rgba(239,68,68,0.1)',
+      fill: true, tension: 0.4, borderWidth: 1.5, pointRadius: 0,
+    }],
+  };
+  const opts = {
+    responsive: true, maintainAspectRatio: false,
+    plugins: { legend: { display: false }, tooltip: { enabled: false } },
+    scales: { x: { display: false }, y: { display: false } },
+    animation: false,
+  };
+  return <Line data={data} options={opts} />;
+}
+
+// ─── Market Index Card ────────────────────────────────────────────────────────
+const MarketCard = ({ title, value, change, delay }) => {
   const isPositive = change >= 0;
+  const sparkPrices = generateMockHistory(title, '1W').prices.slice(-20);
   return (
     <motion.div
-      layout
-      initial={{ opacity: 0, y: 20 }}
-      animate={{ opacity: 1, y: 0 }}
+      initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.5, delay }}
-      className="glass-panel glow-on-hover animate-float-slow"
-      style={{ padding: '20px', flex: 1, minWidth: '200px', display: 'flex', flexDirection: 'column', gap: '8px' }}
+      className="glass-panel"
+      style={{ padding: '20px', flex: 1, minWidth: '190px', display: 'flex', flexDirection: 'column', gap: '8px' }}
     >
-      <div style={{ color: 'var(--text-secondary)', fontSize: '14px', fontWeight: '500' }}>{title}</div>
-      <div className="financial-number" style={{ fontSize: '28px', fontWeight: '700' }}>
+      <div style={{ color: 'var(--text-secondary)', fontSize: '13px', fontWeight: '500' }}>{title}</div>
+      <div className="financial-number" style={{ fontSize: '26px', fontWeight: '700' }}>
         {value.toLocaleString('en-IN')}
       </div>
-      <div style={{ 
-        display: 'flex', alignItems: 'center', gap: '4px', fontSize: '14px', 
+      <div style={{
+        display: 'inline-flex', alignItems: 'center', gap: '4px', fontSize: '13px',
         color: isPositive ? 'var(--status-positive)' : 'var(--status-negative)',
-        background: isPositive ? 'rgba(34, 197, 94, 0.1)' : 'rgba(239, 68, 68, 0.1)',
-        padding: '4px 8px', borderRadius: '8px', alignSelf: 'flex-start'
+        background: isPositive ? 'rgba(34,197,94,0.1)' : 'rgba(239,68,68,0.1)',
+        padding: '3px 8px', borderRadius: '8px', alignSelf: 'flex-start',
       }}>
-        {isPositive ? <TrendingUp size={14} /> : <TrendingDown size={14} />}
+        {isPositive ? <TrendingUp size={13} /> : <TrendingDown size={13} />}
         {Math.abs(change)}%
+      </div>
+      <div style={{ height: '48px', marginTop: '4px' }}>
+        <Sparkline prices={sparkPrices} positive={isPositive} />
       </div>
     </motion.div>
   );
 };
 
+// ─── Stock List Card ──────────────────────────────────────────────────────────
 const StockListCard = ({ title, stocks, type }) => (
-  <motion.div 
-    initial={{ opacity: 0, x: -20 }}
+  <motion.div
+    initial={{ opacity: 0, x: type === 'gainers' ? -20 : 20 }}
     animate={{ opacity: 1, x: 0 }}
     transition={{ duration: 0.6 }}
-    className="glass-panel animate-float-delay-1" 
+    className="glass-panel"
     style={{ padding: '24px', flex: 1 }}
   >
-    <h3 style={{ fontSize: '18px', marginBottom: '16px', display: 'flex', alignItems: 'center', gap: '8px' }}>
-      {type === 'gainers' ? <TrendingUp className="text-positive" /> : <TrendingDown className="text-negative" />}
+    <h3 style={{ fontSize: '16px', marginBottom: '16px', display: 'flex', alignItems: 'center', gap: '8px' }}>
+      {type === 'gainers'
+        ? <TrendingUp size={18} className="text-positive" />
+        : <TrendingDown size={18} className="text-negative" />}
       {title}
     </h3>
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
       {stocks.map((stock, i) => (
-        <div key={i} style={{ 
+        <div key={i} style={{
           display: 'flex', justifyContent: 'space-between', alignItems: 'center',
-          padding: '12px', background: 'rgba(255, 255, 255, 0.03)', borderRadius: '12px',
-          border: '1px solid rgba(255, 255, 255, 0.05)', transition: 'background 0.2s ease', cursor: 'pointer'
-        }} className="hover:bg-opacity-10">
+          padding: '10px 12px', background: 'rgba(255,255,255,0.03)', borderRadius: '10px',
+          border: '1px solid rgba(255,255,255,0.05)', transition: 'all 0.2s', cursor: 'pointer',
+        }}
+          onMouseEnter={e => { e.currentTarget.style.background = 'rgba(59,130,246,0.06)'; e.currentTarget.style.borderColor = 'rgba(59,130,246,0.2)'; }}
+          onMouseLeave={e => { e.currentTarget.style.background = 'rgba(255,255,255,0.03)'; e.currentTarget.style.borderColor = 'rgba(255,255,255,0.05)'; }}
+        >
           <div>
-            <div style={{ fontWeight: '600' }}>{stock.symbol}</div>
-            <div style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>Vol: {stock.vol}</div>
+            <div style={{ fontWeight: '600', fontSize: '14px' }}>{stock.symbol.replace('.NS', '')}</div>
+            <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>Vol: {stock.vol}</div>
           </div>
           <div style={{ textAlign: 'right' }}>
-            <div className="financial-number" style={{ fontWeight: '500' }}>₹{stock.price.toFixed(2)}</div>
-            <div style={{ fontSize: '12px' }} className={stock.change >= 0 ? 'text-positive' : 'text-negative'}>
+            <div className="financial-number" style={{ fontWeight: '600', fontSize: '14px' }}>₹{stock.price.toFixed(2)}</div>
+            <div style={{ fontSize: '12px', color: stock.change >= 0 ? 'var(--status-positive)' : 'var(--status-negative)' }}>
               {stock.change >= 0 ? '+' : ''}{stock.change}%
             </div>
           </div>
@@ -65,63 +115,162 @@ const StockListCard = ({ title, stocks, type }) => (
   </motion.div>
 );
 
-function Dashboard() {
-  const gainers = [
-    { symbol: 'RELIANCE.NS', price: 2950.45, change: 1.25, vol: '4.5M' },
-    { symbol: 'INFY.NS', price: 1680.15, change: 2.10, vol: '6.2M' },
-    { symbol: 'TATASTEEL.NS', price: 142.30, change: 3.45, vol: '12.1M' },
-  ];
+// ─── Sector Heatmap ───────────────────────────────────────────────────────────
+const SectorHeatmap = ({ sectors }) => (
+  <motion.div
+    initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.4, duration: 0.6 }}
+    className="glass-panel"
+    style={{ padding: '24px' }}
+  >
+    <h3 style={{ fontSize: '16px', marginBottom: '16px', display: 'flex', alignItems: 'center', gap: '8px' }}>
+      <BarChart2 size={18} className="text-gradient" /> Sector Performance
+    </h3>
+    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(160px, 1fr))', gap: '10px' }}>
+      {sectors.map((s) => {
+        const isPos = s.change >= 0;
+        const intensity = Math.min(Math.abs(s.change) / 4, 1);
+        return (
+          <div
+            key={s.name}
+            style={{
+              padding: '14px 12px', borderRadius: '12px', textAlign: 'center', cursor: 'pointer',
+              background: isPos
+                ? `rgba(34,197,94,${0.08 + intensity * 0.18})`
+                : `rgba(239,68,68,${0.08 + intensity * 0.18})`,
+              border: `1px solid ${isPos ? 'rgba(34,197,94,0.2)' : 'rgba(239,68,68,0.2)'}`,
+              transition: 'transform 0.2s',
+            }}
+            onMouseEnter={e => e.currentTarget.style.transform = 'scale(1.03)'}
+            onMouseLeave={e => e.currentTarget.style.transform = 'scale(1)'}
+          >
+            <div style={{ fontSize: '12px', color: 'var(--text-secondary)', marginBottom: '6px', fontWeight: '500' }}>{s.name}</div>
+            <div className="financial-number" style={{ fontSize: '18px', fontWeight: '700', color: isPos ? 'var(--status-positive)' : 'var(--status-negative)' }}>
+              {isPos ? '+' : ''}{s.change.toFixed(2)}%
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  </motion.div>
+);
 
-  const losers = [
-    { symbol: 'TCS.NS', price: 4120.80, change: -0.45, vol: '2.1M' },
-    { symbol: 'HDFCBANK.NS', price: 1450.25, change: -1.15, vol: '9.8M' },
-    { symbol: 'ITC.NS', price: 435.60, change: -0.80, vol: '7.4M' },
-  ];
+// ─── Dashboard ────────────────────────────────────────────────────────────────
+function Dashboard() {
+  const [loading, setLoading] = useState(true);
+  const [lastUpdated, setLastUpdated] = useState(new Date());
+  const [indices, setIndices] = useState(getIndices());
+  const { gainers, losers } = getGainersLosers();
+  const sectors = getSectors();
+
+  useEffect(() => {
+    // Initial fetch via REST
+    const load = async () => {
+      try {
+        const live = await fetchLiveIndices();
+        setIndices(live);
+      } catch {}
+      setLoading(false);
+    };
+    load();
+
+    // WebSocket connection to Track B Backend
+    let ws;
+    try {
+      ws = new WebSocket('ws://localhost:8000/ws/live');
+      ws.onmessage = (event) => {
+        const payload = JSON.parse(event.data);
+        if (payload.type === 'trade' && payload.data) {
+          const trade = payload.data[0];
+          setIndices(prev => prev.map(idx => 
+            idx.symbol === trade.s ? { ...idx, value: trade.p } : idx
+          ));
+        }
+      };
+    } catch (err) {
+      console.warn("WebSocket connection failed, relying on REST");
+    }
+
+    return () => {
+      if (ws) ws.close();
+    };
+  }, []);
+
+  const handleRefresh = async () => {
+    setLoading(true);
+    try {
+      const live = await fetchLiveIndices();
+      setIndices(live);
+    } catch {}
+    setLoading(false);
+    setLastUpdated(new Date());
+  };
+
+  // Volume bar chart
+  const volData = {
+    labels: gainers.map(s => s.symbol.replace('.NS', '')),
+    datasets: [{
+      label: 'Volume (M)',
+      data: gainers.map(s => parseFloat(s.vol)),
+      backgroundColor: ['rgba(59,130,246,0.7)', 'rgba(45,212,191,0.7)', 'rgba(139,92,246,0.7)', 'rgba(245,158,11,0.7)'],
+      borderRadius: 8, borderSkipped: false,
+    }],
+  };
 
   return (
-    <motion.div 
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      className="dashboard-container" 
-      style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}
-    >
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
-        <h2 style={{ fontSize: '28px', fontWeight: '700' }}>Market Overview</h2>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: 'var(--text-secondary)', fontSize: '14px' }}>
-          <Clock size={16} /> Last updated: Just now
+    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
+      {/* Header */}
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+        <div>
+          <h2 style={{ fontSize: '26px', fontWeight: '700', marginBottom: '4px' }}>Market Overview</h2>
+          <p style={{ color: 'var(--text-muted)', fontSize: '13px' }}>Indian equity markets at a glance</p>
+        </div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
+          <span style={{ display: 'flex', alignItems: 'center', gap: '6px', color: 'var(--text-muted)', fontSize: '13px' }}>
+            <Clock size={14} />
+            {lastUpdated.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
+          </span>
+          <button className="btn-ghost" onClick={handleRefresh} style={{ padding: '7px 14px', fontSize: '13px' }}>
+            <RefreshCw size={14} style={{ animation: loading ? 'spin 0.8s linear infinite' : 'none' }} />
+            Refresh
+          </button>
         </div>
       </div>
 
-      <div style={{ display: 'flex', gap: '24px', flexWrap: 'wrap' }}>
-        <MarketCard title="NIFTY 50" value={22450.60} change={0.85} delay={0.1} />
-        <MarketCard title="SENSEX" value={73850.25} change={0.72} delay={0.2} />
-        <MarketCard title="BANK NIFTY" value={47950.10} change={-0.35} delay={0.3} />
-        <MarketCard title="INDIA VIX" value={14.25} change={-2.10} delay={0.4} />
-      </div>
+      {/* Index Cards */}
+      {loading ? (
+        <div style={{ display: 'flex', gap: '20px', flexWrap: 'wrap' }}>
+          {[0,1,2,3].map(i => <div key={i} style={{ flex: 1, minWidth: '190px' }}><SkeletonCard /></div>)}
+        </div>
+      ) : (
+        <div style={{ display: 'flex', gap: '20px', flexWrap: 'wrap' }}>
+          {indices.map((idx, i) => (
+            <MarketCard key={idx.label} title={idx.label} value={idx.value} change={idx.change} delay={i * 0.1} />
+          ))}
+        </div>
+      )}
 
-      <div style={{ display: 'flex', gap: '24px', flexWrap: 'wrap' }}>
+      {/* Gainers / Losers / Volume */}
+      <div style={{ display: 'flex', gap: '20px', flexWrap: 'wrap' }}>
         <StockListCard title="Top Gainers" stocks={gainers} type="gainers" />
         <StockListCard title="Top Losers" stocks={losers} type="losers" />
-        
-        <motion.div 
-          initial={{ opacity: 0, x: 20 }}
-          animate={{ opacity: 1, x: 0 }}
-          transition={{ duration: 0.6 }}
-          className="glass-panel animate-float-delay-2" 
-          style={{ padding: '24px', flex: 1, display: 'flex', flexDirection: 'column' }}
+
+        {/* Volume Chart */}
+        <motion.div
+          initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: 0.6 }}
+          className="glass-panel"
+          style={{ padding: '24px', flex: 1, minWidth: '220px', display: 'flex', flexDirection: 'column' }}
         >
-          <h3 style={{ fontSize: '18px', marginBottom: '16px', display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <Activity className="text-gradient" /> Market Activity
+          <h3 style={{ fontSize: '16px', marginBottom: '16px', display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <Activity className="text-gradient" size={18} /> Volume Leaders
           </h3>
-          <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', flexDirection: 'column', gap: '16px', color: 'var(--text-muted)' }}>
-            <div style={{ width: '100px', height: '100px', borderRadius: '50%', background: 'rgba(59, 130, 246, 0.05)', display: 'flex', alignItems: 'center', justifyContent: 'center', border: '1px solid var(--glass-border)' }}>
-               <Search size={32} />
-            </div>
-            <p>Select a stock from the navbar to view detailed analysis.</p>
+          <div style={{ flex: 1, minHeight: '180px' }}>
+            <Bar data={volData} options={{ ...chartDefaults, indexAxis: 'y' }} />
           </div>
         </motion.div>
       </div>
-      
+
+      {/* Sector Heatmap */}
+      <SectorHeatmap sectors={sectors} />
     </motion.div>
   );
 }

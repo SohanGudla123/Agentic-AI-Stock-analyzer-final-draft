@@ -1,5 +1,4 @@
-import React from 'react';
-import { Coffee, Users, Leaf, Award } from 'lucide-react';
+import { Coffee, Leaf, Award } from 'lucide-react';
 import './index.css';
 
 const TEAM_MEMBERS = [

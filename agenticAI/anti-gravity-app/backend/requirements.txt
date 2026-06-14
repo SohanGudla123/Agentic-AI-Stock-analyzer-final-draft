@@ -1,0 +1,13 @@
+fastapi
+uvicorn
+yfinance
+transformers
+torch
+langgraph
+langchain-core
+langchain-community
+langchain-google-genai
+pandas
+numpy
+websockets
+python-dotenv

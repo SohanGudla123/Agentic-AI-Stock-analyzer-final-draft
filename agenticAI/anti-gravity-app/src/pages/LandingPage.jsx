@@ -72,9 +72,9 @@ function LandingPage() {
             background: 'linear-gradient(135deg, var(--accent-neon-blue), var(--accent-electric-teal))',
             display: 'flex', justifyContent: 'center', alignItems: 'center'
           }}>
-            <span style={{ fontWeight: 'bold', color: '#fff', fontSize: '18px' }}>AG</span>
+            <span style={{ fontWeight: 'bold', color: '#fff', fontSize: '18px' }}>TP</span>
           </div>
-          <h1 className="text-gradient" style={{ fontSize: '22px', margin: 0 }}>Anti-Gravity AI</h1>
+          <h1 className="text-gradient" style={{ fontSize: '22px', margin: 0 }}>Trade Predictor</h1>
         </div>
         <button 
           onClick={() => navigate('/dashboard')}
